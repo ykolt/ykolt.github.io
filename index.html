@@ -98,17 +98,12 @@
 	</main>
 	<script>
 	(function () {
-		// Hit counter (abacus.jasoncameron.dev). Counts once per browser session, only on the live site.
+		// Hit counter (abacus.jasoncameron.dev). Counts every page load, only on the live site.
 		var base = 'https://abacus.jasoncameron.dev/', key = '/ykolt.github.io/home';
 		var live = location.hostname === 'ykolt.github.io';
-		var seen = false;
-		try { seen = sessionStorage.getItem('counted') === '1'; } catch (e) {}
-		var visitors = fetch(base + (live && !seen ? 'hit' : 'get') + key)
+		var visitors = fetch(base + (live ? 'hit' : 'get') + key, { cache: 'no-store' })
 			.then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-			.then(function (d) {
-				if (live) { try { sessionStorage.setItem('counted', '1'); } catch (e) {} }
-				return Number(d.value).toLocaleString('en-US');
-			})
+			.then(function (d) { return Number(d.value).toLocaleString('en-US'); })
 			.catch(function () { return null; });
 
 		// Interactive prompt: type "visitors" or "counter" and press Enter.
