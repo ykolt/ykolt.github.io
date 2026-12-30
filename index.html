@@ -22,12 +22,15 @@
 	.dim { color: var(--muted); }
 	ul { list-style: none; }
 	li { display: flex; gap: 1.5em; }
-	li[hidden] { display: none; }
 	li span:first-child { color: var(--muted); width: 6em; flex: none; }
 	a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 4px; }
 	a:hover { color: var(--accent); text-decoration-color: var(--accent); }
 	.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: .5em; }
 	.shots img { display: block; width: 100%; height: auto; border: 1px solid #dfe2e7; border-radius: 4px; }
+	#out p:not(.prompt) { white-space: pre-wrap; }
+	#term { position: relative; cursor: text; }
+	#term .prompt { color: var(--ink); white-space: pre-wrap; word-break: break-all; }
+	#cmd { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font: inherit; font-size: 16px; }
 	.cursor { display: inline-block; width: .6em; height: 1.1em; background: var(--accent); vertical-align: text-bottom; animation: blink 1.1s steps(1) infinite; }
 	@keyframes blink { 50% { opacity: 0; } }
 	@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
@@ -49,7 +52,6 @@
 				<li><span>loves</span><span>pug, family, internet, code</span></li>
 				<li><span>work</span><a href="https://propercloth.com" target="_blank" rel="noopener">propercloth.com</a></li>
 				<li><span>linkedin</span><a href="https://www.linkedin.com/in/iurii-klesov-21664946/" target="_blank" rel="noopener">iurii-klesov</a></li>
-				<li id="visitors" hidden><span>visitors</span><span id="visitors-count"></span></li>
 			</ul>
 		</div>
 
@@ -62,23 +64,57 @@
 			</a>
 		</div>
 
-		<p class="prompt"><span class="cursor"></span></p>
+		<div id="out" aria-live="polite"></div>
+		<form id="term">
+			<p class="prompt"><span id="typed"></span><span class="cursor"></span></p>
+			<input id="cmd" type="text" aria-label="Command" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+		</form>
 	</main>
 	<script>
-	// Visible hit counter (abacus.jasoncameron.dev). Counts once per browser session, only on the live site.
 	(function () {
+		// Hit counter (abacus.jasoncameron.dev). Counts once per browser session, only on the live site.
 		var base = 'https://abacus.jasoncameron.dev/', key = '/ykolt.github.io/home';
 		var live = location.hostname === 'ykolt.github.io';
 		var seen = false;
 		try { seen = sessionStorage.getItem('counted') === '1'; } catch (e) {}
-		fetch(base + (live && !seen ? 'hit' : 'get') + key)
+		var visitors = fetch(base + (live && !seen ? 'hit' : 'get') + key)
 			.then(function (r) { return r.ok ? r.json() : Promise.reject(); })
 			.then(function (d) {
 				if (live) { try { sessionStorage.setItem('counted', '1'); } catch (e) {} }
-				document.getElementById('visitors-count').textContent = Number(d.value).toLocaleString('en-US');
-				document.getElementById('visitors').hidden = false;
+				return Number(d.value).toLocaleString('en-US');
 			})
-			.catch(function () {});
+			.catch(function () { return null; });
+
+		// Interactive prompt: type "visitors" or "counter" and press Enter.
+		var form = document.getElementById('term'), cmd = document.getElementById('cmd');
+		var typed = document.getElementById('typed'), out = document.getElementById('out');
+
+		function print(text, cls) {
+			var p = document.createElement('p');
+			if (cls) p.className = cls;
+			p.textContent = text;
+			out.appendChild(p);
+			form.scrollIntoView({ block: 'nearest' });
+		}
+
+		cmd.addEventListener('input', function () { typed.textContent = cmd.value; });
+		form.addEventListener('submit', function (e) {
+			e.preventDefault();
+			var raw = cmd.value, c = raw.trim().toLowerCase();
+			cmd.value = ''; typed.textContent = '';
+			print(raw, 'prompt');
+			if (!c) return;
+			if (c === 'visitors' || c === 'counter') {
+				visitors.then(function (n) { print(n === null ? 'visitors: unavailable' : 'visitors: ' + n); });
+			} else if (c === 'help') {
+				print('commands: visitors, counter, clear, help');
+			} else if (c === 'clear') {
+				out.textContent = '';
+			} else {
+				print('command not found: ' + c);
+			}
+		});
+		cmd.focus({ preventScroll: true });
 	})();
 	</script>
 </body>
