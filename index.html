@@ -101,15 +101,22 @@
 		// Visitor stats from GoatCounter's public counter endpoint (needs the
 		// "Allow adding visitor counts on your website" setting enabled).
 		var gc = 'https://ykolt.goatcounter.com';
-		function count(start) {
-			return fetch(gc + '/counter/TOTAL.json' + (start ? '?start=' + start : ''), { cache: 'no-store' })
+		function ymd(d) {
+			var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+			return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+		}
+		function count(start, end) {
+			return fetch(gc + '/counter/TOTAL.json?start=' + start + '&end=' + end, { cache: 'no-store' })
 				.then(function (r) { return r.status === 404 ? { count: '0' } : r.ok ? r.json() : Promise.reject(); })
 				.then(function (d) { return d.count; });
 		}
 		function visitors() {
-			var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
-			var today = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-			return Promise.all([count(today), count('week'), count('month'), count()])
+			// GoatCounter caches each start/end pair for a long time and ignores other
+			// params, so move the (future) end date every minute to get fresh numbers.
+			var d = new Date(), today = ymd(d);
+			d.setDate(d.getDate() + 1 + d.getHours() * 60 + d.getMinutes());
+			var end = ymd(d);
+			return Promise.all([count(today, end), count('week', end), count('month', end), count('2020-01-01', end)])
 				.then(function (n) {
 					return 'today   ' + n[0] + '\nweek    ' + n[1] + '\nmonth   ' + n[2] + '\ntotal   ' + n[3];
 				})
@@ -138,9 +145,7 @@
 			if (c === 'visitors' || c === 'counter') {
 				visitors().then(print);
 			} else if (c === 'help') {
-				print('commands: visitors, counter, clear, help');
-			} else if (c === 'clear') {
-				out.textContent = '';
+				print('commands: visitors, counter, help');
 			} else {
 				print('command not found: ' + c);
 			}
