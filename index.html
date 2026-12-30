@@ -54,6 +54,7 @@
 	.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: .5em; }
 	.shots img { display: block; width: 100%; height: auto; border: 1px solid #dfe2e7; border-radius: 4px; }
 	#out p:not(.prompt) { white-space: pre-wrap; }
+	#out p.art { white-space: pre; line-height: 1.25; margin: .4em 0; }
 	#term { position: relative; cursor: text; }
 	#term .prompt { color: var(--ink); white-space: pre-wrap; word-break: break-all; }
 	#cmd { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font: inherit; font-size: 16px; }
@@ -135,17 +136,60 @@
 			form.scrollIntoView({ block: 'nearest' });
 		}
 
+		var hist = [], pos = 0;
+		var pug = [
+			'   __      __',
+			'  /  \\.--./  \\',
+			'  \\  ( oo )  /',
+			"   '-/ ▼▼ \\-'",
+			'     \\_ww_/   woof!'
+		].join('\n');
+
+		function show(v) { cmd.value = v; typed.textContent = v; }
+
 		cmd.addEventListener('input', function () { typed.textContent = cmd.value; });
+		// Arrow up/down walk through previously entered commands.
+		cmd.addEventListener('keydown', function (e) {
+			if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+			e.preventDefault();
+			pos = Math.max(0, Math.min(hist.length, pos + (e.key === 'ArrowUp' ? -1 : 1)));
+			show(hist[pos] || '');
+		});
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
-			var raw = cmd.value, c = raw.trim().toLowerCase();
-			cmd.value = ''; typed.textContent = '';
+			var raw = cmd.value, c = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+			show('');
 			print(raw, 'prompt');
 			if (!c) return;
+			hist.push(raw.trim()); pos = hist.length;
 			if (c === 'visitors' || c === 'counter') {
 				visitors().then(print);
 			} else if (c === 'help') {
-				print('commands: visitors, counter, help');
+				print('commands: visitors, skills, ls, uptime, date, whoami, history, help');
+			} else if (c === 'skills') {
+				print('backend    PHP\ndatabase   SQL\nfrontend   JavaScript\ncloud      AWS');
+			} else if (c === 'ls') {
+				print('about.txt   work/');
+			} else if (c === 'uptime') {
+				// The site's first commit.
+				var days = Math.floor((Date.now() - Date.UTC(2011, 9, 7)) / 864e5);
+				print('up ' + days.toLocaleString('en-US') + ' days, since 2011-10-07');
+			} else if (c === 'date') {
+				// Owner's local time (UTC+3). "Etc/GMT-3" is UTC+3: the sign is inverted.
+				print(new Date().toLocaleString('en-US', {
+					timeZone: 'Etc/GMT-3', weekday: 'short', month: 'short', day: 'numeric',
+					year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+				}) + ' UTC+3');
+			} else if (c === 'whoami') {
+				print('guest');
+			} else if (c === 'history') {
+				print(hist.map(function (h, i) { return (i + 1) + '  ' + h; }).join('\n'));
+			} else if (c === 'sudo' || c.indexOf('sudo ') === 0) {
+				print('permission denied: nice try');
+			} else if (c === 'rm' || c.indexOf('rm ') === 0) {
+				print('rm: nothing to delete here, but I admire the confidence');
+			} else if (c === 'pug') {
+				print(pug, 'art');
 			} else {
 				print('command not found: ' + c);
 			}
