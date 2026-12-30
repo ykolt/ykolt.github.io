@@ -22,6 +22,7 @@
 	.dim { color: var(--muted); }
 	ul { list-style: none; }
 	li { display: flex; gap: 1.5em; }
+	li[hidden] { display: none; }
 	li span:first-child { color: var(--muted); width: 6em; flex: none; }
 	a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 4px; }
 	a:hover { color: var(--accent); text-decoration-color: var(--accent); }
@@ -48,6 +49,7 @@
 				<li><span>loves</span><span>pug, family, internet, code</span></li>
 				<li><span>work</span><a href="https://propercloth.com" target="_blank" rel="noopener">propercloth.com</a></li>
 				<li><span>linkedin</span><a href="https://www.linkedin.com/in/iurii-klesov-21664946/" target="_blank" rel="noopener">iurii-klesov</a></li>
+				<li id="visitors" hidden><span>visitors</span><span id="visitors-count"></span></li>
 			</ul>
 		</div>
 
@@ -62,5 +64,22 @@
 
 		<p class="prompt"><span class="cursor"></span></p>
 	</main>
+	<script>
+	// Visible hit counter (abacus.jasoncameron.dev). Counts once per browser session, only on the live site.
+	(function () {
+		var base = 'https://abacus.jasoncameron.dev/', key = '/ykolt.github.io/home';
+		var live = location.hostname === 'ykolt.github.io';
+		var seen = false;
+		try { seen = sessionStorage.getItem('counted') === '1'; } catch (e) {}
+		fetch(base + (live && !seen ? 'hit' : 'get') + key)
+			.then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+			.then(function (d) {
+				if (live) { try { sessionStorage.setItem('counted', '1'); } catch (e) {} }
+				document.getElementById('visitors-count').textContent = Number(d.value).toLocaleString('en-US');
+				document.getElementById('visitors').hidden = false;
+			})
+			.catch(function () {});
+	})();
+	</script>
 </body>
 </html>
