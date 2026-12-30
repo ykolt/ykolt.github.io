@@ -98,13 +98,23 @@
 	</main>
 	<script>
 	(function () {
-		// Hit counter (abacus.jasoncameron.dev). Counts every page load, only on the live site.
-		var base = 'https://abacus.jasoncameron.dev/', key = '/ykolt.github.io/home';
-		var live = location.hostname === 'ykolt.github.io';
-		var visitors = fetch(base + (live ? 'hit' : 'get') + key, { cache: 'no-store' })
-			.then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-			.then(function (d) { return Number(d.value).toLocaleString('en-US'); })
-			.catch(function () { return null; });
+		// Visitor stats from GoatCounter's public counter endpoint (needs the
+		// "Allow adding visitor counts on your website" setting enabled).
+		var gc = 'https://ykolt.goatcounter.com';
+		function count(start) {
+			return fetch(gc + '/counter/TOTAL.json' + (start ? '?start=' + start : ''), { cache: 'no-store' })
+				.then(function (r) { return r.status === 404 ? { count: '0' } : r.ok ? r.json() : Promise.reject(); })
+				.then(function (d) { return d.count; });
+		}
+		function visitors() {
+			var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
+			var today = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+			return Promise.all([count(today), count('week'), count('month'), count()])
+				.then(function (n) {
+					return 'today   ' + n[0] + '\nweek    ' + n[1] + '\nmonth   ' + n[2] + '\ntotal   ' + n[3];
+				})
+				.catch(function () { return 'visitors: unavailable'; });
+		}
 
 		// Interactive prompt: type "visitors" or "counter" and press Enter.
 		var form = document.getElementById('term'), cmd = document.getElementById('cmd');
@@ -126,7 +136,7 @@
 			print(raw, 'prompt');
 			if (!c) return;
 			if (c === 'visitors' || c === 'counter') {
-				visitors.then(function (n) { print(n === null ? 'visitors: unavailable' : 'visitors: ' + n); });
+				visitors().then(print);
 			} else if (c === 'help') {
 				print('commands: visitors, counter, clear, help');
 			} else if (c === 'clear') {
@@ -138,5 +148,7 @@
 		cmd.focus({ preventScroll: true });
 	})();
 	</script>
+	<script data-goatcounter="https://ykolt.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+	<noscript><img src="https://ykolt.goatcounter.com/count?p=/" alt="" width="1" height="1"></noscript>
 </body>
 </html>
