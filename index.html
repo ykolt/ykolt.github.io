@@ -25,6 +25,8 @@
 	li span:first-child { color: var(--muted); width: 6em; flex: none; }
 	a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 4px; }
 	a:hover { color: var(--accent); text-decoration-color: var(--accent); }
+	.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: .5em; }
+	.shots img { display: block; width: 100%; height: auto; border: 1px solid #dfe2e7; border-radius: 4px; }
 	.cursor { display: inline-block; width: .6em; height: 1.1em; background: var(--accent); vertical-align: text-bottom; animation: blink 1.1s steps(1) infinite; }
 	@keyframes blink { 50% { opacity: 0; } }
 	@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
@@ -47,6 +49,15 @@
 				<li><span>work</span><a href="https://propercloth.com" target="_blank" rel="noopener">propercloth.com</a></li>
 				<li><span>linkedin</span><a href="https://www.linkedin.com/in/iurii-klesov-21664946/" target="_blank" rel="noopener">iurii-klesov</a></li>
 			</ul>
+		</div>
+
+		<div class="block">
+			<p class="prompt">ls work/</p>
+			<a class="shots" href="https://propercloth.com" target="_blank" rel="noopener" aria-label="Proper Cloth">
+				<img src="images/propercloth.png" width="320" height="256" alt="Proper Cloth screenshot 1">
+				<img src="images/propercloth_2.png" width="320" height="256" alt="Proper Cloth screenshot 2">
+				<img src="images/propercloth_3.png" width="320" height="256" alt="Proper Cloth screenshot 3">
+			</a>
 		</div>
 
 		<p class="prompt"><span class="cursor"></span></p>
