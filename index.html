@@ -41,6 +41,7 @@
 		display: grid; place-items: center; padding: 24px;
 	}
 	main { width: 100%; max-width: 34em; }
+	#scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 	.prompt { color: var(--muted); }
 	.prompt::before { content: "$ "; color: var(--accent); }
 	h1 { font-size: 2.4em; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; margin: .1em 0 .2em; }
@@ -64,6 +65,7 @@
 </style>
 </head>
 <body>
+	<canvas id="scene" aria-hidden="true"></canvas>
 	<main>
 		<div class="block">
 			<p class="prompt">whoami</p>
@@ -75,7 +77,7 @@
 		<div class="block">
 			<p class="prompt">cat about.txt</p>
 			<ul>
-				<li><span>stack</span><span>PHP / SQL / JS / AWS</span></li>
+				<li><span>stack</span><span>PHP / SQL / Redis / JS / AWS</span></li>
 				<li><span>loves</span><span>pug, family, internet, code</span></li>
 				<li><span>work</span><a href="https://propercloth.com" target="_blank" rel="noopener">propercloth.com</a></li>
 				<li><span>linkedin</span><a href="https://www.linkedin.com/in/iurii-klesov-21664946/" target="_blank" rel="noopener">iurii-klesov</a></li>
@@ -145,6 +147,15 @@
 			'     \\_ww_/   woof!'
 		].join('\n');
 
+		var skills = [
+			'PHP', 'MySQL', 'SQL', 'PDO', 'JavaScript', 'jQuery', 'Bootstrap', 'HTML5', 'CSS3', 'LESS',
+			'Gulp', 'Babel', 'npm', 'Composer', 'Playwright', 'Git', 'GitHub', 'Linux', 'Apache', 'Redis',
+			'AWS EC2', 'AWS S3', 'AWS RDS', 'AWS SQS', 'AWS CodeDeploy', 'CloudFront', 'cron',
+			'REST APIs', 'Stripe', 'PayPal', 'Algolia', 'AvaTax', 'Uploadcare', 'SFTP integrations',
+			'PDF generation', 'transactional email', 'A/B testing', 'e-commerce', 'checkout flows',
+			'performance tuning', 'legacy refactoring', 'code review'
+		];
+
 		function show(v) { cmd.value = v; typed.textContent = v; }
 
 		cmd.addEventListener('input', function () { typed.textContent = cmd.value; });
@@ -165,9 +176,15 @@
 			if (c === 'visitors' || c === 'counter') {
 				visitors().then(print);
 			} else if (c === 'help') {
-				print('commands: visitors, skills, ls, uptime, date, whoami, history, help');
+				print('commands: visitors, counter, skills, ls, uptime, date, whoami, history, sudo, rm, pug, help');
 			} else if (c === 'skills') {
-				print('backend    PHP\ndatabase   SQL\nfrontend   JavaScript\ncloud      AWS');
+				// Shuffled on every call (Fisher–Yates).
+				var list = skills.slice();
+				for (var i = list.length - 1; i > 0; i--) {
+					var j = Math.floor(Math.random() * (i + 1)), tmp = list[i];
+					list[i] = list[j]; list[j] = tmp;
+				}
+				print(list.join(' · '));
 			} else if (c === 'ls') {
 				print('about.txt   work/');
 			} else if (c === 'uptime') {
@@ -195,6 +212,231 @@
 			}
 		});
 		cmd.focus({ preventScroll: true });
+		// Keep the prompt usable after focus is lost (a click on the page, a link,
+		// switching tabs): typing or clicking anywhere brings it back.
+		document.addEventListener('keydown', function (e) {
+			if (document.activeElement !== cmd && !e.metaKey && !e.ctrlKey && !e.altKey) cmd.focus({ preventScroll: true });
+		});
+		document.addEventListener('click', function (e) {
+			if (!e.target.closest('a') && !String(window.getSelection())) cmd.focus({ preventScroll: true });
+		});
+	})();
+	</script>
+	<script>
+	(function () {
+		// Background: a hazy monochrome landscape (mountains, forest, lake) drawn in
+		// real perspective. The camera glides over the lake towards the far shore
+		// between the firs, then pulls back. Kept deliberately pale.
+		var cv = document.getElementById('scene'), ctx = cv.getContext('2d');
+		if (!ctx) return;
+		var BG = [247, 248, 250], INK = [13, 15, 18];
+		var PERIOD = 44, TRAVEL = 9.5, EYE = .5, SHORE = 14; // seconds, world units
+		var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		var W, H, dpr, f, hy, cam = 0, camX = 0, ridges, trees;
+
+		// Opaque tone: ink mixed into the background, so near shapes hide far ones.
+		function tone(a) {
+			return 'rgb(' + BG.map(function (b, i) { return Math.round(b + (INK[i] - b) * a); }).join(',') + ')';
+		}
+		function haze(a) { return 'rgba(' + BG.join(',') + ',' + a + ')'; }
+		function rnd(i, seed) { var x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); }
+		function noise(x, seed) {
+			var i = Math.floor(x), t = x - i; t = t * t * (3 - 2 * t);
+			return rnd(i, seed) * (1 - t) + rnd(i + 1, seed) * t;
+		}
+		// Sharp-crested fractal profile, 0…1.
+		function crest(x, seed) {
+			var v = 0, a = .5;
+			for (var o = 0; o < 5; o++, a /= 2, x *= 2.1) v += a * (1 - Math.abs(2 * noise(x, seed + o) - 1));
+			return v;
+		}
+		// Mountain profile: pointed summits with deep saddles between them.
+		function peaks(x, seed) { return Math.pow(crest(x, seed), 1.6) * 1.35; }
+		// Where the lake ends and the bank starts on each side (world x at depth z).
+		function bank(z, side) { return 1.7 + .5 * Math.sin(z * .8 + side * 1.3) + .25 * Math.sin(z * 2.1 + side); }
+
+		// Silhouettes are stored in world units (x right, y up) and sampled from
+		// world-space noise, so resizing the window keeps the same landscape.
+		function ridge(z, top, a, step, height) {
+			var half = Math.max(.62, W / H / 2) * 1.1 * z, pts = [];
+			for (var x = -half; x <= half + step; x += step) pts.push(x, height(x, Math.round(x / step)));
+			return { z: z, top: top, a: a, pts: pts };
+		}
+
+		function resize() {
+			// The scene is all haze, so one canvas pixel per CSS pixel is enough; drawing
+			// at Retina density costs 3-4x more and can starve keyboard input.
+			dpr = 1;
+			W = window.innerWidth; H = window.innerHeight;
+			cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+			f = Math.min(H, W * .85); hy = H * .5;
+			ridges = [
+				ridge(95, 40, .050, .7, function (x) { return 5 + 35 * peaks(x * .016, 1); }),
+				ridge(64, 25, .064, .45, function (x) { return 3 + 22 * peaks(x * .026 + 5, 2); }),
+				ridge(42, 14.5, .078, .3, function (x) { return 1.5 + 13 * peaks(x * .042 + 9, 3); }),
+				ridge(27, 7, .092, .2, function (x) { return .6 + 6.4 * peaks(x * .07 + 13, 7); }),
+				// Forested hill and the fir line on the far shore: serrated tops.
+				ridge(18, 2.2, .104, .09, function (x, i) { return .5 + 1.3 * noise(x * .22, 4) + (i % 2 ? .22 + .2 * rnd(i, 5) : 0); }),
+				ridge(SHORE + .3, 1.1, .118, .1, function (x, i) { return i % 2 ? .45 + .6 * rnd(i, 6) : .12; })
+			];
+			trees = [];
+			for (var i = 0; i < 110; i++) {
+				var z = 1.2 + rnd(i, 7) * (SHORE - 1.6), side = i % 2 ? 1 : -1;
+				trees.push({ z: z, x: side * (bank(z, side) + .3 + Math.pow(rnd(i, 8), 1.6) * 8), h: .8 + rnd(i, 9) * 1.2 });
+			}
+			for (var m = 0; m < 6; m++) trees.push({ z: 4 + rnd(m, 10) * 10, mist: m });
+			trees.sort(function (p, q) { return q.z - p.z; });
+			draw(0);
+		}
+
+		// Layer transform for depth z; mirror = the layer's reflection in the water.
+		function layer(z, mirror) {
+			var s = f / (z - cam);
+			ctx.setTransform(dpr * s, 0, 0, (mirror ? dpr : -dpr) * s, dpr * (W / 2 - s * camX), dpr * (hy + s * EYE));
+		}
+		function screen() { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+		function drawRidge(r, mirror) {
+			layer(r.z, mirror);
+			// Darker crest dissolving into haze at the foot.
+			var g = ctx.createLinearGradient(0, r.top, 0, 0);
+			g.addColorStop(0, tone(r.a)); g.addColorStop(1, tone(r.a * .45));
+			ctx.fillStyle = g;
+			ctx.beginPath(); ctx.moveTo(r.pts[0], -1);
+			for (var i = 0; i < r.pts.length; i += 2) ctx.lineTo(r.pts[i], r.pts[i + 1]);
+			ctx.lineTo(r.pts[r.pts.length - 2], -1); ctx.fill();
+		}
+		function fir(X, Y, s, h) {
+			var w = s * h * .2, top = Y - s * h;
+			ctx.beginPath(); ctx.moveTo(X, top);
+			for (var k = 1; k <= 4; k++) { // right side, tier by tier
+				var y = top + s * h * .9 * k / 4;
+				ctx.lineTo(X + w * k / 4, y);
+				if (k < 4) ctx.lineTo(X + w * k / 8, y - s * h * .04);
+			}
+			ctx.lineTo(X + w * .1, Y - s * h * .1); ctx.lineTo(X + w * .1, Y); ctx.lineTo(X - w * .1, Y); ctx.lineTo(X - w * .1, Y - s * h * .1);
+			for (k = 4; k >= 1; k--) {
+				y = top + s * h * .9 * k / 4;
+				if (k < 4) ctx.lineTo(X - w * k / 8, y - s * h * .04);
+				ctx.lineTo(X - w * k / 4, y);
+			}
+			ctx.fill();
+		}
+
+		// Ripples: small wavelets that drift with the wind and swell and fade (a dark
+		// trough with a light crest under it), plus rings spreading from a few points.
+		function ripples(t) {
+			var dark = new Path2D(), light = new Path2D(), k, j, s, y;
+			for (k = Math.ceil((cam + .4) * 4); k < SHORE * 4; k++) {
+				var dz = k / 4 - cam, flat = Math.min(1, EYE / dz * 2.5); // foreshortening
+				s = f / dz; y = hy + s * EYE;
+				for (j = 0; j < 9; j++) {
+					var id = k * 9 + j, swell = .5 + .5 * Math.sin(t * (.9 + rnd(id, 12)) + rnd(id, 13) * 6.28);
+					if (swell < .15) continue;
+					var x = ((rnd(id, 11) * 5.2 + t * .05) % 5.2) - 2.6 + (k % 2) * .13;
+					var len = s * (.05 + .13 * rnd(id, 14)) * swell, X = W / 2 + s * (x - camX), up = len * .3 * flat;
+					dark.moveTo(X - len, y); dark.quadraticCurveTo(X, y - up, X + len, y);
+					light.moveTo(X - len * .8, y + up * .9); light.quadraticCurveTo(X, y, X + len * .8, y + up * .9);
+				}
+			}
+			ctx.lineCap = 'round';
+			ctx.lineWidth = Math.max(1, f / 700);
+			ctx.strokeStyle = 'rgba(' + INK.join(',') + ',.07)'; ctx.stroke(dark);
+			ctx.strokeStyle = haze(.75); ctx.stroke(light);
+
+			for (k = 0; k < 5; k++) { // each source restarts somewhere else every LIFE seconds
+				var LIFE = 9, at = t / LIFE + rnd(k, 16), age = at % 1, n = Math.floor(at) * 5 + k;
+				var rz = 2.5 + rnd(n, 17) * (SHORE - 3.5) - cam;
+				if (rz < .6) continue;
+				s = f / rz;
+				for (j = 0; j < 3; j++) {
+					var r = (age * .55 - j * .09) * s;
+					if (r <= 0) continue;
+					ctx.strokeStyle = 'rgba(' + INK.join(',') + ',' + (.1 * (1 - age) * (1 - j * .25)) + ')';
+					ctx.beginPath();
+					ctx.ellipse(W / 2 + s * ((rnd(n, 18) * 2 - 1) * 1.3 - camX), hy + s * EYE, r, r * EYE / rz, 0, 0, 7);
+					ctx.stroke();
+				}
+			}
+		}
+
+		function draw(t) {
+			cam = still ? 3 : TRAVEL * (.5 - .5 * Math.cos(t * 2 * Math.PI / PERIOD));
+			camX = still ? 0 : .35 * Math.sin(t * .23);
+			var i, shoreY = hy + f * EYE / (SHORE - cam); // far edge of the lake on screen
+
+			screen();
+			ctx.clearRect(0, 0, W, H);
+			ctx.fillStyle = tone(.03); // pale sun
+			ctx.beginPath(); ctx.arc(W * .7 - camX * f / 200, hy - f * .36, f * .035, 0, 7); ctx.fill();
+
+			for (i = 0; i < 4; i++) drawRidge(ridges[i]);
+			screen(); ctx.fillStyle = tone(.05); ctx.fillRect(0, hy, W, shoreY - hy + 1); // far ground
+			drawRidge(ridges[4]); drawRidge(ridges[5]);
+
+			// Lake: pale water, mirrored landscape, a few ripples.
+			screen(); ctx.save();
+			ctx.beginPath(); ctx.rect(0, shoreY, W, H - shoreY); ctx.clip();
+			ctx.fillStyle = tone(.028); ctx.fillRect(0, shoreY, W, H - shoreY);
+			ctx.globalAlpha = .55;
+			for (i = 0; i < ridges.length; i++) drawRidge(ridges[i], true);
+			ctx.globalAlpha = 1; screen();
+			ripples(t);
+			ctx.restore();
+
+			// Haze lying on the far shore.
+			var band = f * 1.6 / (SHORE - cam), g = ctx.createLinearGradient(0, shoreY - band, 0, shoreY + band * .5);
+			g.addColorStop(0, haze(0)); g.addColorStop(.66, haze(.6)); g.addColorStop(1, haze(0));
+			ctx.fillStyle = g; ctx.fillRect(0, shoreY - band, W, band * 1.5);
+
+			// Banks on both sides, as outlines on the ground plane.
+			ctx.fillStyle = tone(.06);
+			for (var side = -1; side <= 1; side += 2) {
+				var near = cam + .3;
+				ctx.beginPath(); ctx.moveTo(W / 2 + side * 1e5, H * 3);
+				for (var z = near; z < SHORE + .4; z = z === near ? Math.ceil(near / .4 + .01) * .4 : z + .4) {
+					s = f / (z - cam);
+					ctx.lineTo(W / 2 + s * (side * bank(z, side) - camX), hy + s * EYE);
+				}
+				ctx.lineTo(W / 2 + side * 1e5, shoreY); ctx.fill();
+			}
+
+			// Firs and drifting mist, far to near. Whatever the camera passes fades out.
+			for (i = 0; i < trees.length; i++) {
+				var o = trees[i], dz = o.z - cam;
+				if (dz < .35) continue;
+				s = f / dz;
+				ctx.globalAlpha = Math.min(1, (dz - .35) / .9);
+				if (o.mist !== undefined) {
+					var span = 26, mx = ((rnd(o.mist, 13) * span + t * (.12 + .1 * rnd(o.mist, 14))) % span) - span / 2;
+					var r = s * (2.5 + 2 * rnd(o.mist, 15));
+					ctx.save(); ctx.translate(W / 2 + s * (mx - camX), hy + s * (EYE - .45)); ctx.scale(r, r * .2);
+					g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+					g.addColorStop(0, haze(.75)); g.addColorStop(1, haze(0));
+					ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+				} else {
+					var X = W / 2 + s * (o.x - camX);
+					if (X < -s || X > W + s) continue;
+					ctx.fillStyle = tone(.17 - .1 * Math.min(1, dz / SHORE)); // paler with distance
+					fir(X, hy + s * EYE, s, o.h);
+				}
+			}
+			ctx.globalAlpha = 1;
+		}
+
+		// If a frame is expensive on this machine, draw every other one so the page
+		// (and the command prompt) always gets time in between.
+		var cost = 0, skip = false;
+		function frame(ms) {
+			requestAnimationFrame(frame);
+			skip = cost > 9 && !skip;
+			if (skip) return;
+			var t0 = performance.now();
+			draw(ms / 1000);
+			cost += (performance.now() - t0 - cost) * .1;
+		}
+		window.addEventListener('resize', resize);
+		resize();
+		if (!still) requestAnimationFrame(frame);
 	})();
 	</script>
 	<script data-goatcounter="https://ykolt.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
